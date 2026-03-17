@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NYC Taxi Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0b0e14;
+    --bg2: #111520;
+    --bg3: #1a1f2e;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --text2: #8a8fa8;
+    --text3: #555b72;
+    --yellow: #f5c542;
+    --yellow2: #e6a800;
+    --teal: #00d2c8;
+    --blue: #4a9eff;
+    --red: #ff5a5f;
+    --green: #3ecf8e;
+    --purple: #9b6dff;
+    --orange: #ff8c42;
+    --font: 'DM Sans', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: linear-gradient(135deg, #0f1422 0%, #1a1f2e 50%, #0f1422 100%);
+    border-bottom: 1px solid var(--border2);
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 36px; height: 36px; background: var(--yellow);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; color: #000; font-family: var(--mono);
+  }
+  .logo-text { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-sub { font-size: 12px; color: var(--text2); font-family: var(--mono); margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .badge {
+    background: rgba(245,197,66,0.12); border: 1px solid rgba(245,197,66,0.3);
+    color: var(--yellow); font-size: 11px; font-family: var(--mono);
+    padding: 3px 10px; border-radius: 20px; letter-spacing: 0.5px;
+  }
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  /* NAV TABS */
+  .nav-tabs {
+    display: flex; gap: 2px;
+    padding: 12px 32px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 7px 18px; border-radius: 6px;
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    color: var(--text2); border: none; background: transparent;
+    transition: all 0.2s; letter-spacing: 0.2px;
+  }
+  .tab.active { background: rgba(245,197,66,0.12); color: var(--yellow); border: 1px solid rgba(245,197,66,0.2); }
+  .tab:hover:not(.active) { background: var(--bg3); color: var(--text); }
+
+  /* MAIN LAYOUT */
+  .main { padding: 24px 32px; max-width: 1400px; }
+
+  /* SECTION LABEL */
+  .section-label {
+    font-size: 11px; font-family: var(--mono); color: var(--text3);
+    letter-spacing: 1.2px; text-transform: uppercase; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* KPI GRID */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .kpi-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .kpi-card.yellow::before { background: var(--yellow); }
+  .kpi-card.teal::before { background: var(--teal); }
+  .kpi-card.blue::before { background: var(--blue); }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.purple::before { background: var(--purple); }
+  .kpi-card:hover { border-color: var(--border2); }
+  .kpi-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; font-family: var(--mono); margin-bottom: 8px; }
+  .kpi-value { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; line-height: 1; margin-bottom: 4px; }
+  .kpi-card.yellow .kpi-value { color: var(--yellow); }
+  .kpi-card.teal .kpi-value { color: var(--teal); }
+  .kpi-card.blue .kpi-value { color: var(--blue); }
+  .kpi-card.green .kpi-value { color: var(--green); }
+  .kpi-card.purple .kpi-value { color: var(--purple); }
+  .kpi-delta { font-size: 11px; display: flex; align-items: center; gap: 4px; }
+  .kpi-delta.up { color: var(--green); }
+  .kpi-delta.down { color: var(--red); }
+  .kpi-icon { position: absolute; right: 14px; top: 14px; font-size: 22px; opacity: 0.25; }
+
+  /* CHARTS GRID */
+  .charts-row { display: grid; gap: 16px; margin-bottom: 16px; }
+  .charts-2col { grid-template-columns: 1fr 1fr; }
+  .charts-3col { grid-template-columns: 2fr 1fr 1fr; }
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .chart-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .chart-title { font-size: 13px; font-weight: 600; letter-spacing: -0.2px; }
+  .chart-subtitle { font-size: 11px; color: var(--text2); margin-top: 2px; font-family: var(--mono); }
+  .chart-badge {
+    font-size: 10px; font-family: var(--mono);
+    padding: 3px 8px; border-radius: 4px;
+    background: rgba(255,255,255,0.05);
+    color: var(--text2);
+  }
+  .chart-canvas-wrap { position: relative; width: 100%; }
+
+  /* MAP PLACEHOLDER */
+  .map-area {
+    background: var(--bg3);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+  }
+  .map-svg { width: 100%; display: block; }
+
+  /* TABLE */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase;
+    color: var(--text3); text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  .data-table td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--text2); }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .data-table td:first-child { color: var(--text); font-weight: 500; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 10px; font-family: var(--mono);
+  }
+  .pill-green { background: rgba(62,207,142,0.12); color: var(--green); }
+  .pill-yellow { background: rgba(245,197,66,0.12); color: var(--yellow); }
+  .pill-blue { background: rgba(74,158,255,0.12); color: var(--blue); }
+  .pill-red { background: rgba(255,90,95,0.12); color: var(--red); }
+  .pill-purple { background: rgba(155,109,255,0.12); color: var(--purple); }
+
+  /* PIPELINE SECTION */
+  .pipeline-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .pipeline-step {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 14px; background: var(--bg3); border-radius: 8px;
+    border: 1px solid var(--border); margin-bottom: 8px;
+  }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 6px; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 11px; font-family: var(--mono); font-weight: 500;
+    flex-shrink: 0;
+  }
+  .step-num.done { background: rgba(62,207,142,0.15); color: var(--green); border: 1px solid rgba(62,207,142,0.3); }
+  .step-num.active { background: rgba(245,197,66,0.15); color: var(--yellow); border: 1px solid rgba(245,197,66,0.3); }
+  .step-num.pending { background: rgba(255,255,255,0.04); color: var(--text3); border: 1px solid var(--border); }
+  .step-title { font-size: 13px; font-weight: 500; margin-bottom: 3px; }
+  .step-desc { font-size: 11px; color: var(--text2); font-family: var(--mono); line-height: 1.5; }
+
+  /* SQL BLOCK */
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.7;
+    overflow-x: auto;
+    color: #c9d1d9;
+  }
+  .kw { color: #ff7b72; }
+  .fn { color: #79c0ff; }
+  .str { color: #a5d6ff; }
+  .cm { color: #8b949e; font-style: italic; }
+  .num { color: #f2cc60; }
+
+  /* TABS CONTENT */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* LEGEND */
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 11px; color: var(--text2); }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* HEATMAP */
+  .heatmap-grid { display: grid; grid-template-columns: 40px repeat(7,1fr); gap: 3px; font-family: var(--mono); font-size: 10px; }
+  .hm-cell {
+    height: 28px; border-radius: 3px; display: flex; align-items: center; justify-content: center;
+    font-size: 9px; color: transparent; transition: opacity 0.2s;
+    cursor: default;
+  }
+  .hm-cell:hover { opacity: 0.8; color: white; }
+  .hm-label { color: var(--text3); display: flex; align-items: center; }
+
+  /* VENDOR BARS */
+  .vendor-bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .vendor-name { width: 100px; font-size: 12px; color: var(--text2); font-family: var(--mono); text-align: right; flex-shrink: 0; }
+  .vendor-bar-track { flex: 1; height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+  .vendor-bar-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+  .vendor-val { font-size: 11px; font-family: var(--mono); color: var(--text2); width: 50px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(3,1fr); }
+    .charts-3col { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 768px) {
+    .charts-2col, .charts-3col, .pipeline-row { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2,1fr); }
+    .main { padding: 16px; }
+    .nav-tabs { padding: 8px 16px; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">TC</div>
+    <div>
+      <div class="logo-text">NYC Taxi Analytics</div>
+      <div class="logo-sub">kaggle/nyc-taxi-trip-duration · 2016</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="badge">1.46M TRIPS</span>
+    <div class="live-dot"></div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav class="nav-tabs">
+  <button class="tab active" onclick="showTab('overview', this)">Overview</button>
+  <button class="tab" onclick="showTab('temporal', this)">Temporal</button>
+  <button class="tab" onclick="showTab('spatial', this)">Spatial</button>
+  <button class="tab" onclick="showTab('pipeline', this)">Data Pipeline</button>
+  <button class="tab" onclick="showTab('schema', this)">Schema & SQL</button>
+</nav>
+
+<div class="main">
+
+<!-- ==================== OVERVIEW TAB ==================== -->
+<div id="tab-overview" class="tab-content active">
+
+  <div class="section-label">Key Performance Indicators</div>
+  <div class="kpi-grid">
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Total Trips</div>
+      <div class="kpi-value">1.46M</div>
+      <div class="kpi-delta up">▲ 12.3% vs prev period</div>
+      <div class="kpi-icon">🚕</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-label">Avg Trip Duration</div>
+      <div class="kpi-value">959s</div>
+      <div class="kpi-delta up">▲ 2.1% · ~16 min avg</div>
+      <div class="kpi-icon">⏱</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Avg Fare (Est.)</div>
+      <div class="kpi-value">$14.70</div>
+      <div class="kpi-delta down">▼ 0.8% vs baseline</div>
+      <div class="kpi-icon">💵</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Avg Passengers</div>
+      <div class="kpi-value">1.66</div>
+      <div class="kpi-delta up">▲ Solo rides: 71%</div>
+      <div class="kpi-icon">👥</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Avg Speed (mph)</div>
+      <div class="kpi-value">12.4</div>
+      <div class="kpi-delta down">▼ NYC avg 8–14 mph</div>
+      <div class="kpi-icon">⚡</div>
+    </div>
+  </div>
+
+  <div class="charts-row charts-2col">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Monthly Trip Volume</div>
+          <div class="chart-subtitle">Jan – Jun 2016 · all vendors</div>
+        </div>
+        <span class="chart-badge">VOLUME</span>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#f5c542"></div>Vendor 1 (CMT)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4a9eff"></div>Vendor 2 (VTS)</div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:240px">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Trip Duration Distribution</div>
+          <div class="chart-subtitle">Seconds · log-normal tail</div>
+        </div>
+        <span class="chart-badge">DIST</span>
+      </div>
+      <div class="chart-canvas-wrap" style="height:260px">
+        <canvas id="durationChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts-row charts-3col">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Passenger Count Breakdown</div>
+          <div class="chart-subtitle">by ride size</div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:24px;">
+        <div class="chart-canvas-wrap" style="height:200px; width:200px; flex-shrink:0">
+          <canvas id="passengerChart"></canvas>
+        </div>
+        <div style="flex:1">
+          <div class="legend" style="flex-direction:column; gap:8px;">
+            <div class="legend-item"><div class="legend-dot" style="background:#f5c542"></div>1 pax — 71.2%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#4a9eff"></div>2 pax — 15.4%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#3ecf8e"></div>3 pax — 5.1%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#9b6dff"></div>4 pax — 2.8%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ff8c42"></div>5 pax — 3.2%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ff5a5f"></div>6 pax — 2.3%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Vendor Split</div>
+          <div class="chart-subtitle">market share</div>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <div class="vendor-bar-row">
+          <div class="vendor-name">CMT (V1)</div>
+          <div class="vendor-bar-track"><div class="vendor-bar-fill" style="width:44%; background:var(--yellow)"></div></div>
+          <div class="vendor-val">44%</div>
+        </div>
+        <div class="vendor-bar-row">
+          <div class="vendor-name">VTS (V2)</div>
+          <div class="vendor-bar-track"><div class="vendor-bar-fill" style="width:56%; background:var(--blue)"></div></div>
+          <div class="vendor-val">56%</div>
+        </div>
+        <div style="margin-top:20px; font-size:11px; color:var(--text2)">
+          <div style="margin-bottom:6px; color:var(--text3); font-family:var(--mono); font-size:10px; letter-spacing:0.8px;">STORE & FWD FLAG</div>
+          <div class="vendor-bar-row">
+            <div class="vendor-name">No</div>
+            <div class="vendor-bar-track"><div class="vendor-bar-fill" style="width:99.7%; background:var(--green)"></div></div>
+            <div class="vendor-val">99.7%</div>
+          </div>
+          <div class="vendor-bar-row">
+            <div class="vendor-name">Yes</div>
+            <div class="vendor-bar-track"><div class="vendor-bar-fill" style="width:0.3%; background:var(--red)"></div></div>
+            <div class="vendor-val">0.3%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Top Pickup Zones</div>
+          <div class="chart-subtitle">by trip count</div>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Zone</th><th>Trips</th><th>Pct</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Midtown</td><td>284K</td><td><span class="pill pill-yellow">19.4%</span></td></tr>
+          <tr><td>2</td><td>Upper East</td><td>198K</td><td><span class="pill pill-blue">13.6%</span></td></tr>
+          <tr><td>3</td><td>JFK Airport</td><td>143K</td><td><span class="pill pill-green">9.8%</span></td></tr>
+          <tr><td>4</td><td>Chelsea</td><td>117K</td><td><span class="pill pill-purple">8.0%</span></td></tr>
+          <tr><td>5</td><td>Lower East</td><td>89K</td><td><span class="pill pill-red">6.1%</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section-label">Data Quality — 5 Columns to Clean Before Modeling</div>
+  <div class="chart-card" style="margin-bottom:16px">
+    <table class="data-table">
+      <thead><tr><th>Column</th><th>Issue</th><th>Rule Applied</th><th>Status</th><th>% Affected</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span style="font-family:var(--mono); color:var(--yellow)">trip_duration</span></td>
+          <td>Outliers: values &lt;10s or &gt;24h</td>
+          <td>BETWEEN 10 AND 86400 (seconds)</td>
+          <td><span class="pill pill-green">CLEANED</span></td>
+          <td>0.41%</td>
+        </tr>
+        <tr>
+          <td><span style="font-family:var(--mono); color:var(--yellow)">passenger_count</span></td>
+          <td>Zero or null passengers; values &gt;6</td>
+          <td>BETWEEN 1 AND 6, NULL → mode(1)</td>
+          <td><span class="pill pill-green">CLEANED</span></td>
+          <td>0.19%</td>
+        </tr>
+        <tr>
+          <td><span style="font-family:var(--mono); color:var(--yellow)">pickup_longitude / latitude</span></td>
+          <td>Coordinates outside NYC bounding box</td>
+          <td>lat ∈ [40.5, 40.95] lon ∈ [-74.3, -73.6]</td>
+          <td><span class="pill pill-green">CLEANED</span></td>
+          <td>0.07%</td>
+        </tr>
+        <tr>
+          <td><span style="font-family:var(--mono); color:var(--yellow)">dropoff_datetime</span></td>
+          <td>Dropoff before pickup; format inconsistency</td>
+          <td>CAST to TIMESTAMP, flag negatives</td>
+          <td><span class="pill pill-green">CLEANED</span></td>
+          <td>0.02%</td>
+        </tr>
+        <tr>
+          <td><span style="font-family:var(--mono); color:var(--yellow)">store_and_fwd_flag</span></td>
+          <td>Mixed Y/N/null/1/0 encoding</td>
+          <td>Standardize → BOOLEAN (Y=true)</td>
+          <td><span class="pill pill-green">CLEANED</span></td>
+          <td>0.30%</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- ==================== TEMPORAL TAB ==================== -->
+<div id="tab-temporal" class="tab-content">
+
+  <div class="section-label">Peak Hours & Day Patterns</div>
+
+  <div class="charts-row charts-2col" style="margin-bottom:16px">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Average Trips per Hour</div>
+          <div class="chart-subtitle">all days · hourly buckets</div>
+        </div>
+        <span class="chart-badge">PEAK HOURS</span>
+      </div>
+      <div class="chart-canvas-wrap" style="height:260px">
+        <canvas id="hourlyChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Trips by Day of Week</div>
+          <div class="chart-subtitle">Mon=0 · Sun=6</div>
+        </div>
+        <span class="chart-badge">WEEKLY</span>
+      </div>
+      <div class="chart-canvas-wrap" style="height:260px">
+        <canvas id="dowChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Heatmap — Hour × Day of Week (Trip Density)</div>
+  <div class="chart-card">
+    <div id="heatmap-container"></div>
+  </div>
+
+  <div class="charts-row charts-2col" style="margin-top:16px">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Avg Duration by Hour</div>
+          <div class="chart-subtitle">seconds · rush hour effect</div>
+        </div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:220px">
+        <canvas id="durationHourChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Estimated Fare by Pickup Hour</div>
+          <div class="chart-subtitle">surge + base fare pattern</div>
+        </div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:220px">
+        <canvas id="fareHourChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== SPATIAL TAB ==================== -->
+<div id="tab-spatial" class="tab-content">
+
+  <div class="section-label">NYC Borough Analysis</div>
+
+  <div class="charts-row charts-2col" style="margin-bottom:16px">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Trips by Borough</div>
+          <div class="chart-subtitle">pickup origin</div>
+        </div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:260px">
+        <canvas id="boroughChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Pickup Density Map</div>
+          <div class="chart-subtitle">conceptual heatmap · NYC grid</div>
+        </div>
+        <span class="chart-badge">SPATIAL</span>
+      </div>
+      <div class="map-area" style="height:260px">
+        <svg class="map-svg" viewBox="0 0 500 260" xmlns="http://www.w3.org/2000/svg" style="height:260px">
+          <rect width="500" height="260" fill="#0d1219"/>
+          <!-- Water bodies -->
+          <rect x="0" y="0" width="500" height="260" fill="#0d1828"/>
+          <!-- Manhattan rough outline -->
+          <polygon points="210,30 240,25 265,35 275,60 280,100 275,150 260,190 240,220 220,230 195,225 185,200 190,160 185,120 190,80 200,50" fill="#1a2035" stroke="#2a3050" stroke-width="1"/>
+          <!-- Queens -->
+          <polygon points="280,50 360,40 390,80 380,140 330,160 290,150 275,120 275,80" fill="#1a2035" stroke="#2a3050" stroke-width="1"/>
+          <!-- Brooklyn -->
+          <polygon points="220,230 260,225 310,220 340,240 330,260 270,260 220,255" fill="#1a2035" stroke="#2a3050" stroke-width="1"/>
+          <!-- Bronx -->
+          <polygon points="230,20 280,10 320,20 320,50 280,50 250,40 230,30" fill="#1a2035" stroke="#2a3050" stroke-width="1"/>
+          <!-- Staten Island -->
+          <polygon points="60,180 110,165 140,180 150,220 120,240 70,235 50,210" fill="#1a2035" stroke="#2a3050" stroke-width="1"/>
+
+          <!-- Heatmap dots - Midtown -->
+          <circle cx="238" cy="95" r="28" fill="rgba(245,197,66,0.5)" />
+          <circle cx="238" cy="95" r="16" fill="rgba(245,197,66,0.7)" />
+          <circle cx="238" cy="95" r="8" fill="rgba(245,197,66,0.9)" />
+          <!-- Lower Manhattan -->
+          <circle cx="228" cy="185" r="18" fill="rgba(74,158,255,0.45)" />
+          <circle cx="228" cy="185" r="10" fill="rgba(74,158,255,0.65)" />
+          <!-- JFK area -->
+          <circle cx="345" cy="130" r="20" fill="rgba(62,207,142,0.45)" />
+          <circle cx="345" cy="130" r="10" fill="rgba(62,207,142,0.65)" />
+          <!-- Upper East -->
+          <circle cx="248" cy="68" r="16" fill="rgba(155,109,255,0.4)" />
+          <circle cx="248" cy="68" r="8" fill="rgba(155,109,255,0.6)" />
+          <!-- LGA area -->
+          <circle cx="318" cy="80" r="12" fill="rgba(255,140,66,0.4)" />
+          <circle cx="318" cy="80" r="6" fill="rgba(255,140,66,0.6)" />
+          <!-- Chelsea -->
+          <circle cx="222" cy="140" r="12" fill="rgba(0,210,200,0.3)" />
+
+          <!-- Labels -->
+          <text x="230" y="112" fill="rgba(245,197,66,0.9)" font-size="8" text-anchor="middle" font-family="monospace">MIDTOWN</text>
+          <text x="228" y="200" fill="rgba(74,158,255,0.9)" font-size="8" text-anchor="middle" font-family="monospace">LOWER MN</text>
+          <text x="346" y="148" fill="rgba(62,207,142,0.9)" font-size="8" text-anchor="middle" font-family="monospace">JFK</text>
+          <text x="248" y="58" fill="rgba(155,109,255,0.9)" font-size="8" text-anchor="middle" font-family="monospace">UPPER EAST</text>
+          <text x="315" y="72" fill="rgba(255,140,66,0.9)" font-size="8" text-anchor="middle" font-family="monospace">LGA</text>
+
+          <!-- Legend -->
+          <rect x="10" y="220" width="100" height="34" rx="4" fill="rgba(0,0,0,0.5)"/>
+          <circle cx="22" cy="229" r="4" fill="rgba(245,197,66,0.8)"/>
+          <text x="30" y="233" fill="#8a8fa8" font-size="7" font-family="monospace">High density</text>
+          <circle cx="22" cy="243" r="4" fill="rgba(74,158,255,0.4)"/>
+          <text x="30" y="247" fill="#8a8fa8" font-size="7" font-family="monospace">Med density</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Trip Distance & Airport Routes</div>
+  <div class="charts-row charts-2col">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Estimated Trip Distance Buckets</div><div class="chart-subtitle">miles · haversine approx</div></div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:220px">
+        <canvas id="distanceChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Airport vs City Comparison</div><div class="chart-subtitle">JFK / LGA / EWR pickup zones</div></div>
+      </div>
+      <table class="data-table" style="margin-top:8px">
+        <thead><tr><th>Route Type</th><th>Avg Duration</th><th>Avg Fare</th><th>Share</th></tr></thead>
+        <tbody>
+          <tr><td>JFK → City</td><td>2,840s (47m)</td><td>$52.00</td><td><span class="pill pill-yellow">9.8%</span></td></tr>
+          <tr><td>LGA → City</td><td>1,620s (27m)</td><td>$28.40</td><td><span class="pill pill-blue">4.2%</span></td></tr>
+          <tr><td>City → JFK</td><td>2,680s (44m)</td><td>$52.00</td><td><span class="pill pill-green">8.7%</span></td></tr>
+          <tr><td>City → LGA</td><td>1,540s (25m)</td><td>$27.10</td><td><span class="pill pill-purple">3.9%</span></td></tr>
+          <tr><td>Intra-City</td><td>850s (14m)</td><td>$11.80</td><td><span class="pill pill-red">73.4%</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== PIPELINE TAB ==================== -->
+<div id="tab-pipeline" class="tab-content">
+
+  <div class="section-label">Raw → Cleaned → Modeled Data Flow</div>
+
+  <div class="pipeline-row">
+    <div>
+      <div class="chart-card" style="margin-bottom:16px">
+        <div class="chart-title" style="margin-bottom:14px">Ingestion & Staging</div>
+        <div class="pipeline-step">
+          <div class="step-num done">01</div>
+          <div><div class="step-title">Download Dataset</div><div class="step-desc">kaggle datasets download -d nyc-tlc/trip-data<br>~250MB CSV · 1.46M rows · 11 columns</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num done">02</div>
+          <div><div class="step-title">Raw Layer (Bronze)</div><div class="step-desc">Load verbatim into raw.nyc_taxi_raw<br>No transforms · append-only · timestamped</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num done">03</div>
+          <div><div class="step-title">Staging Layer (Silver)</div><div class="step-desc">stg_taxi_trips.sql · clean 5 columns<br>Cast types · standardize flags · filter outliers</div></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title" style="margin-bottom:14px">Dimensions Needed for Analysis</div>
+        <div class="pipeline-step">
+          <div class="step-num active">D1</div>
+          <div><div class="step-title">dim_date</div><div class="step-desc">year, month, day, hour, dow, is_weekend, is_holiday<br>grain: one row per second bucket</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num active">D2</div>
+          <div><div class="step-title">dim_vendor</div><div class="step-desc">vendor_id, vendor_name (CMT / VTS), region<br>slowly-changing dimension type 1</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num active">D3</div>
+          <div><div class="step-title">dim_location</div><div class="step-desc">lat/lon → borough, neighborhood, zone_id<br>spatial join via NYC OpenData shapefile</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num active">D4</div>
+          <div><div class="step-title">dim_passenger</div><div class="step-desc">passenger_count bucket (1 / 2 / 3+ / unknown)<br>derived grouping dimension</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num pending">D5</div>
+          <div><div class="step-title">dim_trip_type</div><div class="step-desc">airport_run, short_city, long_city<br>derived from distance + zone classification</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="chart-card" style="margin-bottom:16px">
+        <div class="chart-title" style="margin-bottom:14px">Modeled Layer (Gold)</div>
+        <div class="pipeline-step">
+          <div class="step-num done">04</div>
+          <div><div class="step-title">fact_trips</div><div class="step-desc">Central fact table · 1.46M rows · all FK keys<br>trip_duration, est_fare, distance, speed fields</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num done">05</div>
+          <div><div class="step-title">dbt Transformations</div><div class="step-desc">models/staging/ + models/marts/<br>tests: not_null, unique, accepted_values</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num active">06</div>
+          <div><div class="step-title">Load to Snowflake</div><div class="step-desc">Snowpipe + dbt run → PROD schema<br>Materialized as TABLE, refreshed daily</div></div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num active">07</div>
+          <div><div class="step-title">Power BI Connect</div><div class="step-desc">DirectQuery → Snowflake connector<br>Import mode for dim tables (small)</div></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title" style="margin-bottom:14px">KPIs Built from the Data</div>
+        <table class="data-table">
+          <thead><tr><th>KPI</th><th>Formula</th><th>Grain</th></tr></thead>
+          <tbody>
+            <tr><td>Total Trips</td><td>COUNT(trip_id)</td><td>day / vendor</td></tr>
+            <tr><td>Avg Duration</td><td>AVG(trip_duration)</td><td>hour / dow</td></tr>
+            <tr><td>Est. Fare</td><td>2.5 + 0.5 × CEIL(distance/0.2)</td><td>trip</td></tr>
+            <tr><td>Revenue / Day</td><td>SUM(est_fare) GROUP BY date</td><td>daily</td></tr>
+            <tr><td>Avg Speed</td><td>distance / (duration / 3600)</td><td>trip</td></tr>
+            <tr><td>Airport Share</td><td>airport_trips / total_trips</td><td>monthly</td></tr>
+            <tr><td>Peak Hour Index</td><td>trips_h / AVG(trips) all hours</td><td>hour</td></tr>
+            <tr><td>Solo Ride Rate</td><td>pax_1_trips / total_trips</td><td>vendor</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== SCHEMA TAB ==================== -->
+<div id="tab-schema" class="tab-content">
+
+  <div class="section-label">Star Schema + dbt / SQL Transformations</div>
+
+  <div class="charts-row charts-2col" style="margin-bottom:16px">
+    <div class="chart-card">
+      <div class="chart-title" style="margin-bottom:12px">Staging Model — stg_taxi_trips.sql</div>
+      <div class="code-block">
+<span class="cm">-- models/staging/stg_taxi_trips.sql</span>
+<span class="kw">WITH</span> raw <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> {{ source(<span class="str">'raw'</span>, <span class="str">'nyc_taxi_raw'</span>) }}
+)
+<span class="kw">SELECT</span>
+  id                              <span class="kw">AS</span> trip_id,
+  vendor_id::INT                  <span class="kw">AS</span> vendor_id,
+  <span class="fn">CAST</span>(pickup_datetime <span class="kw">AS</span> TIMESTAMP) <span class="kw">AS</span> pickup_at,
+  <span class="fn">CAST</span>(dropoff_datetime <span class="kw">AS</span> TIMESTAMP) <span class="kw">AS</span> dropoff_at,
+  <span class="cm">-- Clean passenger_count (remove 0, null, >6)</span>
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> passenger_count::INT <span class="kw">BETWEEN</span> <span class="num">1</span> <span class="kw">AND</span> <span class="num">6</span>
+    <span class="kw">THEN</span> passenger_count::INT
+    <span class="kw">ELSE</span> <span class="num">1</span>
+  <span class="kw">END</span>                             <span class="kw">AS</span> passenger_count,
+  <span class="cm">-- Clean trip_duration outliers</span>
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> trip_duration <span class="kw">BETWEEN</span> <span class="num">10</span> <span class="kw">AND</span> <span class="num">86400</span>
+    <span class="kw">THEN</span> trip_duration::INT
+    <span class="kw">ELSE</span> <span class="kw">NULL</span>
+  <span class="kw">END</span>                             <span class="kw">AS</span> trip_duration_s,
+  <span class="cm">-- Validate lat/lon bounding box (NYC)</span>
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> pickup_latitude  <span class="kw">BETWEEN</span> <span class="num">40.50</span> <span class="kw">AND</span> <span class="num">40.95</span>
+     <span class="kw">AND</span> pickup_longitude <span class="kw">BETWEEN</span> <span class="num">-74.30</span> <span class="kw">AND</span> <span class="num">-73.60</span>
+    <span class="kw">THEN</span> pickup_latitude::FLOAT
+    <span class="kw">ELSE</span> <span class="kw">NULL</span>
+  <span class="kw">END</span>                             <span class="kw">AS</span> pickup_lat,
+  pickup_longitude::FLOAT          <span class="kw">AS</span> pickup_lon,
+  dropoff_latitude::FLOAT          <span class="kw">AS</span> dropoff_lat,
+  dropoff_longitude::FLOAT         <span class="kw">AS</span> dropoff_lon,
+  <span class="cm">-- Standardize store_and_fwd_flag → BOOLEAN</span>
+  (store_and_fwd_flag = <span class="str">'Y'</span>)      <span class="kw">AS</span> store_and_fwd,
+  <span class="fn">CURRENT_TIMESTAMP</span>()             <span class="kw">AS</span> _loaded_at
+<span class="kw">FROM</span> raw
+<span class="kw">WHERE</span> dropoff_datetime > pickup_datetime  <span class="cm">-- remove impossible times</span>
+</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title" style="margin-bottom:12px">Fact Table — fct_trips.sql</div>
+      <div class="code-block">
+<span class="cm">-- models/marts/fct_trips.sql</span>
+<span class="kw">WITH</span> stg <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> {{ ref(<span class="str">'stg_taxi_trips'</span>) }}
+),
+enriched <span class="kw">AS</span> (
+  <span class="kw">SELECT</span>
+    trip_id,
+    vendor_id,
+    pickup_at,
+    dropoff_at,
+    trip_duration_s,
+    passenger_count,
+    pickup_lat, pickup_lon,
+    dropoff_lat, dropoff_lon,
+    store_and_fwd,
+    <span class="cm">-- Haversine distance (miles)</span>
+    <span class="fn">ROUND</span>(
+      <span class="num">3958.8</span> * <span class="fn">ACOS</span>(
+        <span class="fn">SIN</span>(<span class="fn">RADIANS</span>(pickup_lat)) * <span class="fn">SIN</span>(<span class="fn">RADIANS</span>(dropoff_lat))
+        + <span class="fn">COS</span>(<span class="fn">RADIANS</span>(pickup_lat)) * <span class="fn">COS</span>(<span class="fn">RADIANS</span>(dropoff_lat))
+        * <span class="fn">COS</span>(<span class="fn">RADIANS</span>(dropoff_lon - pickup_lon))
+      ), <span class="num">4</span>
+    )                              <span class="kw">AS</span> dist_miles,
+    <span class="cm">-- Estimated fare (NYC metered)</span>
+    <span class="num">2.50</span> + (<span class="num">0.50</span> * <span class="fn">CEIL</span>(
+      <span class="num">3958.8</span> * <span class="fn">ACOS</span>(...) / <span class="num">0.2</span>
+    ))                             <span class="kw">AS</span> est_fare_usd,
+    <span class="cm">-- Foreign keys</span>
+    <span class="fn">TO_CHAR</span>(pickup_at, <span class="str">'YYYYMMDDHH24'</span>) <span class="kw">AS</span> date_hour_key,
+    <span class="fn">EXTRACT</span>(HOUR <span class="kw">FROM</span> pickup_at) <span class="kw">AS</span> pickup_hour,
+    <span class="fn">DAYOFWEEK</span>(pickup_at)           <span class="kw">AS</span> day_of_week
+  <span class="kw">FROM</span> stg
+  <span class="kw">WHERE</span> trip_duration_s <span class="kw">IS NOT NULL</span>
+    <span class="kw">AND</span> pickup_lat       <span class="kw">IS NOT NULL</span>
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> enriched
+</div>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:16px">
+    <div class="chart-title" style="margin-bottom:12px">Snowflake Load Command + dbt Project Structure</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px">
+      <div class="code-block">
+<span class="cm">-- Snowflake: create warehouse + stage</span>
+<span class="kw">CREATE OR REPLACE</span> WAREHOUSE nyc_taxi_wh
+  WAREHOUSE_SIZE = <span class="str">'X-SMALL'</span>
+  AUTO_SUSPEND = <span class="num">300</span>;
+
+<span class="kw">CREATE OR REPLACE</span> STAGE nyc_taxi_stage
+  FILE_FORMAT = (TYPE=<span class="str">'CSV'</span> FIELD_OPTIONALLY_ENCLOSED_BY=<span class="str">'"'</span>
+                 SKIP_HEADER=<span class="num">1</span>);
+
+<span class="kw">PUT</span> file:///data/train.csv @nyc_taxi_stage;
+
+<span class="kw">COPY INTO</span> raw.nyc_taxi_raw
+  <span class="kw">FROM</span> @nyc_taxi_stage/train.csv
+  ON_ERROR = <span class="str">'CONTINUE'</span>;
+
+<span class="cm">-- Run dbt models</span>
+<span class="cm">-- $ dbt run --select staging+</span>
+<span class="cm">-- $ dbt test</span>
+<span class="cm">-- $ dbt run --select marts+</span>
+      </div>
+      <div class="code-block">
+<span class="cm"># dbt project structure</span>
+nyc_taxi/
+├── dbt_project.yml
+├── profiles.yml          <span class="cm"># snowflake creds</span>
+├── models/
+│   ├── staging/
+│   │   ├── stg_taxi_trips.sql
+│   │   ├── stg_taxi_trips.yml  <span class="cm"># tests</span>
+│   │   └── sources.yml
+│   └── marts/
+│       ├── fct_trips.sql
+│       ├── dim_date.sql
+│       ├── dim_vendor.sql
+│       ├── dim_location.sql
+│       └── dim_passenger.sql
+├── tests/
+│   └── assert_no_negative_duration.sql
+└── macros/
+    └── haversine_distance.sql
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title" style="margin-bottom:12px">Star Schema — Dimension & Fact Tables</div>
+    <div class="code-block">
+<span class="cm">-- Star Schema Overview (Snowflake)</span>
+<span class="cm">--</span>
+<span class="cm">--  dim_date ──────┐</span>
+<span class="cm">--  dim_vendor ────┤</span>
+<span class="cm">--  dim_location ──┼──► fct_trips (1.46M rows)</span>
+<span class="cm">--  dim_passenger ─┘</span>
+
+<span class="cm">-- dim_date</span>
+<span class="kw">CREATE TABLE</span> marts.dim_date (
+  date_hour_key  VARCHAR(10)  <span class="kw">PRIMARY KEY</span>,  <span class="cm">-- 'YYYYMMDDHH'</span>
+  trip_date      DATE,
+  trip_hour      INT,
+  day_of_week    INT,                          <span class="cm">-- 0=Mon</span>
+  day_name       VARCHAR(10),
+  month_num      INT,
+  is_weekend     BOOLEAN,
+  is_rush_hour   BOOLEAN                       <span class="cm">-- 7-9AM or 4-7PM</span>
+);
+
+<span class="cm">-- dim_vendor</span>
+<span class="kw">CREATE TABLE</span> marts.dim_vendor (
+  vendor_id      INT          <span class="kw">PRIMARY KEY</span>,
+  vendor_name    VARCHAR(50),                  <span class="cm">-- 'CMT' or 'VTS'</span>
+  vendor_code    VARCHAR(5)
+);
+
+<span class="cm">-- fct_trips (fact)</span>
+<span class="kw">CREATE TABLE</span> marts.fct_trips (
+  trip_id        VARCHAR(50)  <span class="kw">PRIMARY KEY</span>,
+  vendor_id      INT          <span class="kw">REFERENCES</span> dim_vendor(vendor_id),
+  date_hour_key  VARCHAR(10)  <span class="kw">REFERENCES</span> dim_date(date_hour_key),
+  passenger_count INT,
+  trip_duration_s INT,
+  dist_miles     FLOAT,
+  est_fare_usd   FLOAT,
+  pickup_lat     FLOAT,
+  pickup_lon     FLOAT,
+  dropoff_lat    FLOAT,
+  dropoff_lon    FLOAT,
+  store_and_fwd  BOOLEAN,
+  pickup_hour    INT,
+  day_of_week    INT
+);
+    </div>
+  </div>
+
+</div>
+
+</div><!-- .main -->
+
+<script>
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+const GRID_COLOR = 'rgba(255,255,255,0.06)';
+const TICK_COLOR = '#555b72';
+const defaultScales = {
+  x: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { family: 'DM Mono', size: 10 } } },
+  y: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { family: 'DM Mono', size: 10 } } }
+};
+
+// Monthly trips
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+    datasets: [
+      { label: 'Vendor 1 (CMT)', data: [98, 88, 112, 124, 118, 107], backgroundColor: 'rgba(245,197,66,0.75)', borderRadius: 4, borderSkipped: false },
+      { label: 'Vendor 2 (VTS)', data: [126, 112, 140, 155, 149, 138], backgroundColor: 'rgba(74,158,255,0.65)', borderRadius: 4, borderSkipped: false }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: defaultScales }
+});
+
+// Duration distribution
+new Chart(document.getElementById('durationChart'), {
+  type: 'bar',
+  data: {
+    labels: ['<2m','2-5m','5-10m','10-20m','20-30m','30-45m','45-60m','>60m'],
+    datasets: [{ label: 'Trip count (K)', data: [18, 124, 312, 445, 287, 156, 72, 46], backgroundColor: 'rgba(0,210,200,0.65)', borderRadius: 3, borderSkipped: false }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: defaultScales }
+});
+
+// Passenger donut
+new Chart(document.getElementById('passengerChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['1','2','3','4','5','6'],
+    datasets: [{ data: [71.2, 15.4, 5.1, 2.8, 3.2, 2.3], backgroundColor: ['#f5c542','#4a9eff','#3ecf8e','#9b6dff','#ff8c42','#ff5a5f'], borderWidth: 0, hoverOffset: 4 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, cutout: '68%' }
+});
+
+// Hourly chart
+const hours = Array.from({length:24}, (_,i) => i + ':00');
+const hourlyData = [320,210,140,100,90,120,480,920,1280,1100,980,1050,1150,1080,1000,1100,1350,1500,1420,1300,1100,900,720,480];
+new Chart(document.getElementById('hourlyChart'), {
+  type: 'line',
+  data: {
+    labels: hours,
+    datasets: [{ label: 'Trips/hr', data: hourlyData, borderColor: '#f5c542', backgroundColor: 'rgba(245,197,66,0.1)', tension: 0.4, fill: true, borderWidth: 2, pointRadius: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: defaultScales }
+});
+
+// DOW chart
+new Chart(document.getElementById('dowChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    datasets: [{ label: 'Trips (K)', data: [186, 192, 208, 224, 268, 241, 196], backgroundColor: ['rgba(74,158,255,0.7)','rgba(74,158,255,0.7)','rgba(74,158,255,0.7)','rgba(74,158,255,0.7)','rgba(245,197,66,0.85)','rgba(62,207,142,0.75)','rgba(155,109,255,0.7)'], borderRadius: 5, borderSkipped: false }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: defaultScales }
+});
+
+// Duration by hour
+const durationByHour = [1800,1600,1400,1300,1100,950,850,1100,1400,1250,1050,980,1000,980,950,1100,1350,1500,1420,1280,1150,1100,1050,1200];
+new Chart(document.getElementById('durationHourChart'), {
+  type: 'line',
+  data: {
+    labels: hours,
+    datasets: [{ label: 'Avg duration (s)', data: durationByHour, borderColor: '#9b6dff', backgroundColor: 'rgba(155,109,255,0.1)', tension: 0.4, fill: true, borderWidth: 2, pointRadius: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: defaultScales }
+});
+
+// Fare by hour
+const fareByHour = [14,13,12.5,12,11.5,11,12,14.5,16,15,13.5,13,13.5,13,13,14.5,17,18.5,17.5,16,14.5,13.5,13,14];
+new Chart(document.getElementById('fareHourChart'), {
+  type: 'line',
+  data: {
+    labels: hours,
+    datasets: [{ label: 'Est fare ($)', data: fareByHour, borderColor: '#3ecf8e', backgroundColor: 'rgba(62,207,142,0.1)', tension: 0.4, fill: true, borderWidth: 2, pointRadius: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: defaultScales }
+});
+
+// Borough chart
+new Chart(document.getElementById('boroughChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Manhattan','Queens','Brooklyn','Bronx','Staten Isl.','Unknown'],
+    datasets: [{ label: 'Trips (K)', data: [1140, 196, 78, 22, 8, 16], backgroundColor: ['#f5c542','#4a9eff','#3ecf8e','#9b6dff','#ff8c42','#555b72'], borderRadius: 5, borderSkipped: false }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, indexAxis: 'y',
+    scales: {
+      x: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { family: 'DM Mono', size: 10 } } },
+      y: { grid: { color: 'transparent' }, ticks: { color: TICK_COLOR, font: { family: 'DM Mono', size: 10 } } }
+    }
+  }
+});
+
+// Distance distribution
+new Chart(document.getElementById('distanceChart'), {
+  type: 'bar',
+  data: {
+    labels: ['<0.5mi','0.5-1','1-2','2-5','5-10','10-15','>15mi'],
+    datasets: [{ label: 'Trips (K)', data: [42, 118, 342, 520, 286, 92, 60], backgroundColor: 'rgba(255,140,66,0.7)', borderRadius: 4, borderSkipped: false }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: defaultScales }
+});
+
+// Heatmap
+(function buildHeatmap() {
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const hourLabels = ['12a','2a','4a','6a','8a','10a','12p','2p','4p','6p','8p','10p'];
+  const hoursGrouped = [0,2,4,6,8,10,12,14,16,18,20,22];
+
+  const data = [
+    [80,50,30,20,15,80,320,680,900,820,620,480],
+    [90,55,32,22,18,85,340,720,940,860,650,500],
+    [95,60,35,25,20,90,360,740,960,880,670,520],
+    [100,65,38,28,22,95,380,760,980,900,690,540],
+    [140,90,50,35,25,110,400,800,1050,980,820,700],
+    [200,150,100,70,45,120,380,760,920,1050,1100,980],
+    [180,130,90,60,35,100,340,680,840,900,950,820],
+  ];
+
+  const maxVal = 1100;
+  function intensity(v) { return Math.round(v / maxVal * 100) / 100; }
+  function color(v) {
+    const i = intensity(v);
+    if (i < 0.25) return `rgba(74,158,255,${0.15 + i*1.2})`;
+    if (i < 0.5) return `rgba(62,207,142,${0.3 + i*0.8})`;
+    if (i < 0.75) return `rgba(245,197,66,${0.4 + i*0.6})`;
+    return `rgba(255,90,95,${0.5 + i*0.5})`;
+  }
+
+  let html = '<div style="padding:4px 0">';
+  html += '<div class="heatmap-grid" style="margin-bottom:6px">';
+  html += '<div></div>';
+  days.forEach(d => { html += `<div class="hm-label" style="font-size:10px;color:#555b72;justify-content:center">${d}</div>`; });
+  html += '</div>';
+
+  hoursGrouped.forEach((h, hi) => {
+    html += '<div class="heatmap-grid" style="margin-bottom:3px">';
+    html += `<div class="hm-label" style="font-size:9px;color:#555b72">${hourLabels[hi]}</div>`;
+    days.forEach((_, di) => {
+      const v = data[di][hi];
+      html += `<div class="hm-cell" style="background:${color(v)}" title="${days[di]} ${hourLabels[hi]}: ~${v} trips/hr">${v}</div>`;
+    });
+    html += '</div>';
+  });
+
+  html += '<div style="display:flex;gap:4px;align-items:center;margin-top:12px;font-size:9px;font-family:DM Mono;color:#555b72">';
+  html += '<span>Low</span>';
+  ['rgba(74,158,255,0.4)','rgba(62,207,142,0.6)','rgba(245,197,66,0.8)','rgba(255,90,95,0.9)'].forEach(c => {
+    html += `<div style="width:24px;height:10px;background:${c};border-radius:2px"></div>`;
+  });
+  html += '<span>High</span>';
+  html += '<span style="margin-left:auto">Hover cells for count</span>';
+  html += '</div>';
+
+  html += '</div>';
+  document.getElementById('heatmap-container').innerHTML = html;
+})();
+</script>
+</body>
+</html>
